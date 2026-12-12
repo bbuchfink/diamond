@@ -471,6 +471,7 @@ set(OBJECTS
         src/legacy/daa/merge.cpp
         src/legacy/chaining/backtrace.cpp
         src/dp/scalar/smith_waterman.cpp
+        src/dp/scalar/full_3frame_sw.cpp
         #src/util/algo/mcl.cpp
         src/stats/matrix_adjust/ncbi.cpp
         src/search/hit_buffer.cpp

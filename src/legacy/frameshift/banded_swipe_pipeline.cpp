@@ -21,6 +21,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <thread>
 #include <atomic>
 #include "pipeline.h"
+#include "align/def.h"
 #include "dp/dp.h"
 #include "util/geo/interval_partition.h"
 
@@ -58,6 +59,10 @@ struct Target : public ::Target
 	{
 		if (end == begin) return;
 		const int band = config.padding, d_min = -int(subject.length() - 1), d_max = int(mapper.query_seq(0).length() - 1);
+		if (mapper.metadata.extension_mode == ::Extension::Mode::REF) {
+			v.emplace_back(subject, subject.length(), d_min, d_max, target_idx, 0);
+			return;
+		}
 		vector<SeedHit>::iterator i = begin;
 		int d0 = std::max(i->diagonal() - band, d_min), d1 = std::min(i->diagonal() + band, d_max);
 		++i;
@@ -162,8 +167,14 @@ void Pipeline::run_swipe(bool score_only)
 	for (int64_t i = 0; i < n_targets(); ++i)
 		target(i).add(*this, vf, vr, (int)i);
 	list<Hsp> hsp;
-	hsp = banded_3frame_swipe(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, score_only, target_parallel);
-	hsp.splice(hsp.end(), banded_3frame_swipe(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, score_only, target_parallel));
+	if (metadata.extension_mode == ::Extension::Mode::REF) {
+		hsp = full_3frame_sw(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, score_only, target_parallel);
+		hsp.splice(hsp.end(), full_3frame_sw(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, score_only, target_parallel));
+	}
+	else {
+		hsp = banded_3frame_swipe(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, score_only, target_parallel);
+		hsp.splice(hsp.end(), banded_3frame_swipe(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, score_only, target_parallel));
+	}
 	
 	while (!hsp.empty()) {
 		list<Hsp> &l = target(hsp.begin()->swipe_target).hsps;

@@ -23,7 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 namespace Extension {
 
 enum class Mode {
-	BANDED_FAST, BANDED_SLOW, FULL, GLOBAL, NONE
+	BANDED_FAST, BANDED_SLOW, FULL, GLOBAL, NONE, REF
 };
 
 int band(int len, const Mode mode);

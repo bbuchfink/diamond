@@ -55,7 +55,8 @@ const SEMap<Extension::Mode> EnumTraits<Extension::Mode>::from_string = {
 	{ "banded-slow", Extension::Mode::BANDED_SLOW},
 	{ "full", Extension::Mode::FULL},
 	{ "none", Extension::Mode::NONE},
-	{ "global", Extension::Mode::GLOBAL}
+	{ "global", Extension::Mode::GLOBAL},
+	{ "ref", Extension::Mode::REF}
 };
 
 namespace Extension {

@@ -273,7 +273,7 @@ Config::Config(int argc, const char **argv, bool check_io, CommandLineParser& pa
 		("motif-masking", 0, "softmask abundant motifs (0/1)", motif_masking)
 		("approx-id", 0, "minimum approx. identity% to report an alignment/to cluster sequences", approx_min_id)
 		("id", 0, "minimum identity% to report an alignment", min_id)
-		("ext", 0, "Extension mode (banded-fast/banded-slow/full/global/none)", extension_mode)
+		("ext", 0, "Extension mode (banded-fast/banded-slow/full/global/none/ref)", extension_mode)
 		("min-len-ratio", 0, "sequence length ratio cutoff for mutual coverage", min_length_ratio);
 
 	auto& aligner_view = parser.add_group("Aligner/view options", { blastp, blastx, view });

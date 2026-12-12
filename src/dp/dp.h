@@ -282,3 +282,4 @@ int bin(HspValues v, int query_len, int score, int ungapped_score, const int64_t
 }
 
 std::list<Hsp> banded_3frame_swipe(const TranslatedSequence& query, Strand strand, std::vector<DpTarget>::iterator target_begin, std::vector<DpTarget>::iterator target_end, DpStat& stat, bool score_only, bool parallel);
+std::list<Hsp> full_3frame_sw(const TranslatedSequence& query, Strand strand, std::vector<DpTarget>::iterator target_begin, std::vector<DpTarget>::iterator target_end, DpStat& stat, bool score_only, bool parallel);

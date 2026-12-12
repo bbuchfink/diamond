@@ -727,6 +727,11 @@ void setup_search(Sensitivity sens, Search::Config& cfg)
 			throw runtime_error("Frameshift alignment does not support full matrix extension.");
 	}
 
+	if (cfg.extension_mode == Extension::Mode::REF) {
+		if (config.frame_shift == 0)
+			throw runtime_error("Reference extension mode (--ext ref) is only supported for frameshift alignment.");
+	}
+
 	// The new extension pipeline computes the extensions using the anchored swipe, which computes no
 	// traceback. It scores with the unadjusted matrix or a compositionally adjusted one per pair, but
 	// supports no position specific score correction (Hauser) and no scaled adjusted matrices.
