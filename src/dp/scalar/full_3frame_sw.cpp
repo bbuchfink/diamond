@@ -18,21 +18,17 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <algorithm>
-#include <atomic>
 #include <cassert>
 #include <cstdint>
 #include <list>
 #include <stdexcept>
-#include <thread>
 #include <vector>
 #include "../dp.h"
 
-using std::atomic;
 using std::list;
 using std::max;
 using std::min;
 using std::runtime_error;
-using std::thread;
 using std::vector;
 
 namespace {
@@ -340,6 +336,8 @@ list<Hsp> full_3frame_sw(
 	bool parallel)
 {
 	(void)stat;
+	if (parallel)
+		throw runtime_error("Parallel execution is not supported in full_3frame_sw.");
 	list<Hsp> out;
 	if (target_begin == target_end)
 		return out;
@@ -358,36 +356,11 @@ list<Hsp> full_3frame_sw(
 	for (int p = 0; p < n_rows; ++p)
 		q_masked[(size_t)p] = letter_mask(q[p % 3][p / 3]);
 
-	const size_t n_targets = (size_t)(target_end - target_begin);
-	if (parallel && config.threads_ > 1 && n_targets > 1) {
-		const int n_threads = (int)min<size_t>((size_t)config.threads_, n_targets);
-		vector<list<Hsp>> thread_out((size_t)n_threads);
-		vector<thread> threads;
-		threads.reserve((size_t)n_threads);
-		atomic<size_t> next(0);
-		for (int t = 0; t < n_threads; ++t) {
-			threads.emplace_back([&, t]() {
-				Workspace ws;
-				size_t idx;
-				while ((idx = next.fetch_add(1, std::memory_order_relaxed)) < n_targets) {
-					Hsp h;
-					if (align_target(q, q_masked, strand, qlen, dna_len, target_begin[idx], score_only, ws, h))
-						thread_out[(size_t)t].push_back(std::move(h));
-				}
-			});
-		}
-		for (auto& th : threads)
-			th.join();
-		for (auto& l : thread_out)
-			out.splice(out.end(), l);
-	}
-	else {
-		Workspace ws;
-		for (auto it = target_begin; it != target_end; ++it) {
-			Hsp h;
-			if (align_target(q, q_masked, strand, qlen, dna_len, *it, score_only, ws, h))
-				out.push_back(std::move(h));
-		}
+	Workspace ws;
+	for (auto it = target_begin; it != target_end; ++it) {
+		Hsp h;
+		if (align_target(q, q_masked, strand, qlen, dna_len, *it, score_only, ws, h))
+			out.push_back(std::move(h));
 	}
 
 	return out;
