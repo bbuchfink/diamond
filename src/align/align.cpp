@@ -188,7 +188,12 @@ static void align_worker(HitIterator* hit_it, Search::Config* cfg, int64_t next)
 				continue;
 			}
 			if (h->begin == nullptr && !HitIterator::single_query()) {
-				output_sink->push(h->query, nullptr);
+				TextBuffer* buf = nullptr;
+				if (!cfg->blocked_processing && !cfg->iterated() && *cfg->output_format != OutputFormat::daa && cfg->output_format->report_unaligned()) {
+					vector<Extension::Match> empty;
+					buf = Extension::generate_output(empty, h->query, stat, *cfg);
+				}
+				output_sink->push(h->query, buf);
 				continue;
 			}
 
@@ -293,6 +298,15 @@ void align_queries(File* output_file, Search::Config& cfg)
 			}
 			cfg.thread_pool->run(threads);
 			cfg.thread_pool->join();
+			if (!config.swipe_all && partition.size() <= 1 && !cfg.blocked_processing && !cfg.iterated() && *cfg.output_format != OutputFormat::daa && cfg.output_format->report_unaligned()) {
+				Statistics unal_stat;
+				vector<Extension::Match> empty;
+				for (BlockId q = query_range.first; q < query_range.second; ++q) {
+					TextBuffer* buf = Extension::generate_output(empty, q, unal_stat, cfg);
+					output_sink->push(q, buf);
+				}
+				statistics += unal_stat;
+			}
 			if (heartbeat)
 				heartbeat->join();
 			statistics.inc(Statistics::TIME_EXT, timer.microseconds());

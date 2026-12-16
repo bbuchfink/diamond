@@ -647,3 +647,7 @@ add_diamond_test(diamond-test-blastp-blosum50 "blastp -q ${TD}/data.faa -d ${TD}
 add_diamond_test(diamond-test-blastp-pairwise-format "blastp -q ${TD}/data.faa -d ${TD}/data.faa -c1 -f0 -p4")
 # add_diamond_test(diamond-test-blastp-xml-format "blastp -q ${TD}/data.faa -d ${TD}/data.faa -c1 -f xml -p4")
 add_diamond_test(diamond-test-blastp-paf-format "blastp -q ${TD}/data.faa -d ${TD}/data.faa -c1 -f paf -p1")
+add_diamond_test(blastp-unal-single-block "blastp -q ${TD}/unal_queries.faa -d ${TD}/2.faa -f 6 qseqid sseqid pident --unal 1 -p1")
+add_diamond_test(blastp-unal-paf "blastp -q ${TD}/unal_queries.faa -d ${TD}/2.faa -f paf -p1")
+add_diamond_test(blastp-unal-all-unaligned "blastp -q ${TD}/unal_only.faa -d ${TD}/2.faa -f 6 qseqid sseqid pident --unal 1 -p1")
+add_diamond_test(blastp-unal-taxon "blastp -q ${TD}/unal_queries.faa -d nr_10k.dmnd -f 102 -p1")
