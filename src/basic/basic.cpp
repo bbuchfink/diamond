@@ -266,6 +266,7 @@ void Statistics::print() const
 	*log_stream << "Time (Load seed hits)        = " << (double)data_[TIME_LOAD_SEED_HITS] / 1e6 << "s (wall)" << endl;
 	*log_stream << "Time (Sort seed hits)        = " << (double)data_[TIME_SORT_SEED_HITS] / 1e6 << "s (wall)" << endl;
 	*log_stream << "Time (Extension)             = " << (double)data_[TIME_EXT] / 1e6 << "s (wall)" << endl;
+	*log_stream << "Time (Extension)             = " << (double)data_[TIME_EXT_CPU] / 1e6 << "s (CPU)" << endl;
 	//log_stream << "Time (greedy extension)      = " << data_[TIME_GREEDY_EXT]/1e9 << "s" << endl;
 	//log_stream << "Gapped hits = " << data_[GAPPED_HITS] << endl;
 	//log_stream << "Overlap hits = " << data_[DUPLICATES] << endl;

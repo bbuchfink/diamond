@@ -165,6 +165,7 @@ static TextBuffer* legacy_pipeline(const HitIterator::Hits& hits, Search::Config
 static void align_worker(HitIterator* hit_it, Search::Config* cfg, int64_t next)
 {
 	try {
+		TaskTimer timer;
 		MEM_SCOPE("align/worker-misc");
 		//std::pmr::monotonic_buffer_resource pool; // TODO
 		std::pmr::unsynchronized_pool_resource pool(MEM_POOL("align/pmr-pool"));
@@ -213,6 +214,7 @@ static void align_worker(HitIterator* hit_it, Search::Config* cfg, int64_t next)
 			output_sink->push(h->query, buf);
 		}
 
+		stat.inc(Statistics::TIME_EXT_CPU, timer.microseconds());
 		statistics += stat;
 		::dp_stat += dp_stat;
 	}
