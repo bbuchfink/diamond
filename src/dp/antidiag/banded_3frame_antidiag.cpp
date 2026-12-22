@@ -95,6 +95,13 @@ FORCE_INLINE __m256i antidiag_lane_mask(int i0, int qlen_f, int strip_w) {
 	return _mm256_and_si256(_mm256_cmpgt_epi16(_mm256_set1_epi16((int16_t)hi), idx),
 		_mm256_cmpgt_epi16(idx, _mm256_set1_epi16((int16_t)lo)));
 }
+FORCE_INLINE int antidiag_hmax_epi16(__m256i v) {
+	__m128i m = _mm_max_epi16(_mm256_castsi256_si128(v), _mm256_extracti128_si256(v, 1));
+	m = _mm_max_epi16(m, _mm_shuffle_epi32(m, _MM_SHUFFLE(1, 0, 3, 2)));
+	m = _mm_max_epi16(m, _mm_shuffle_epi32(m, _MM_SHUFFLE(2, 3, 0, 1)));
+	m = _mm_max_epi16(m, _mm_shufflelo_epi16(m, _MM_SHUFFLE(2, 3, 0, 1)));
+	return (int)(int16_t)_mm_extract_epi16(m, 0);
+}
 
 FORCE_INLINE void antidiag_transpose_f01(const signed char* const* base_p, int b, int fstride, int sw, int blk_len, __m256i* dst) {
 	__m256i r[16];
@@ -185,8 +192,8 @@ FORCE_INLINE __m256i antidiag_step_frame(__m256i sm3, __m256i sm4, __m256i sm2, 
 	return cur;
 }
 
-template<bool Traceback>
-static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int pstride, int q0,
+template<bool Traceback, bool Xdrop>
+static int antidiag_run_target_avx2_impl(const Sequence* q, const int8_t* prof, int pstride, int q0,
 	const DpTarget& t, int64_t j_beg, int64_t j_end, int i_max, int16_t init_best, int xdrop,
 	AntidiagWorkspace& ws, int& best_i, int& best_j, int& best_f)
 {
@@ -228,7 +235,7 @@ static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int p
 		const int s_end = std::min(qlen - 1, (int)(j0 + sw - 1) + t.d_end - 1) - i_base + sw;
 		if (s_end <= 0) {
 			prev_w_lo = 0; prev_w_hi = -1;
-			if (xdrop > 0 && xdrop_best >= xdrop) break;
+			if (Xdrop && xdrop_best >= xdrop) break;
 			continue;
 		}
 		if (j0 > j_beg) {
@@ -248,6 +255,10 @@ static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int p
 			base_p[u] = (const signed char*)prof + off;
 		}
 		__m256i strip_max_v = _mm256_setzero_si256();
+		int s_done = s_end;
+		int cur_xbest = xdrop_best;
+		__m256i v_xbest = _mm256_set1_epi16((int16_t)cur_xbest);
+		__m256i v_xthresh = _mm256_set1_epi16((int16_t)std::max(0, cur_xbest - xdrop));
 		auto run_strip = [&](auto hl_tag, auto hr_tag) {
 			constexpr bool HasL = decltype(hl_tag)::value, HasR = decltype(hr_tag)::value;
 			__m256i v0 = _mm256_setzero_si256(), v1 = v0, v2 = v0;
@@ -259,6 +270,7 @@ static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int p
 				const int i_blk = i_base + b, blk_len = std::min(16, s_end - b);
 				antidiag_transpose_f01(base_p, b, fstride, sw, blk_len, trans01);
 				antidiag_transpose_f2(base_p, b, fstride2, sw, blk_len, trans2);
+				__m256i blk_max_v = _mm256_setzero_si256();
 				auto step_k = [&](auto m_tag, int k)
 #if defined(__GNUC__)
 					__attribute__((always_inline))
@@ -283,7 +295,7 @@ static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int p
 					}
 					d2_1 = d1_1; d2_2 = d1_2;
 					const __m256i smax = _mm256_max_epi16(_mm256_max_epi16(s0, s1), s2);
-					if (xdrop > 0) strip_max_v = _mm256_max_epi16(strip_max_v, smax);
+					if (Xdrop) blk_max_v = _mm256_max_epi16(blk_max_v, smax);
 					const int msk = _mm256_movemask_epi8(_mm256_cmpgt_epi16(smax, v_best));
 					if (UNLIKELY(msk != 0)) {
 						if (!Traceback) {
@@ -318,22 +330,47 @@ static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int p
 					for (int k = 0; k < 16; ++k) step_k(std::false_type{}, k);
 				else
 					for (int k = 0; k < blk_len; ++k) step_k(std::true_type{}, k);
+				if (Xdrop) {
+					strip_max_v = _mm256_max_epi16(strip_max_v, blk_max_v);
+					if (UNLIKELY(_mm256_movemask_epi8(_mm256_cmpgt_epi16(blk_max_v, v_xbest)) != 0)) {
+						cur_xbest = antidiag_hmax_epi16(blk_max_v);
+						v_xbest = _mm256_set1_epi16((int16_t)cur_xbest);
+						v_xthresh = _mm256_set1_epi16((int16_t)std::max(0, cur_xbest - xdrop));
+					} else if (cur_xbest >= xdrop &&
+						i_blk + blk_len - 1 >= prev_w_hi &&
+						_mm256_movemask_epi8(_mm256_cmpgt_epi16(blk_max_v, v_xthresh)) == 0) {
+						s_done = b + blk_len;
+						break;
+					}
+				}
 			}
 		};
 		if (j0 > j_beg) { if (j0 + 16 < j_end) run_strip(std::true_type{}, std::true_type{}); else run_strip(std::true_type{}, std::false_type{}); }
 		else { if (j0 + 16 < j_end) run_strip(std::false_type{}, std::true_type{}); else run_strip(std::false_type{}, std::false_type{}); }
-		prev_w_lo = i_base - 15; prev_w_hi = i_base + s_end - 16;
-		if (xdrop > 0) {
-			__m128i sm128 = _mm_max_epi16(_mm256_castsi256_si128(strip_max_v), _mm256_extracti128_si256(strip_max_v, 1));
-			sm128 = _mm_max_epi16(sm128, _mm_shuffle_epi32(sm128, _MM_SHUFFLE(1, 0, 3, 2)));
-			sm128 = _mm_max_epi16(sm128, _mm_shuffle_epi32(sm128, _MM_SHUFFLE(2, 3, 0, 1)));
-			sm128 = _mm_max_epi16(sm128, _mm_shufflelo_epi16(sm128, _MM_SHUFFLE(2, 3, 0, 1)));
-			const int strip_max = (int)(int16_t)_mm_extract_epi16(sm128, 0);
-			if (strip_max > xdrop_best) xdrop_best = strip_max;
-			else if (xdrop_best - strip_max >= xdrop) break;
+		prev_w_lo = i_base - 15; prev_w_hi = i_base + s_done - 16;
+		if (Traceback && Xdrop) ws.strips[strip_idx].s_end = s_done;
+		if (Xdrop) {
+			alignas(32) int16_t col_max[16];
+			_mm256_store_si256((__m256i*)col_max, strip_max_v);
+			bool dropped = false;
+			for (int u = 0; u < sw; ++u) {
+				if (col_max[u] > xdrop_best) xdrop_best = col_max[u];
+				else if (xdrop_best - col_max[u] >= xdrop) { dropped = true; break; }
+			}
+			if (dropped) break;
 		}
 	}
 	return best_i < 0 ? 0 : best_sc;
+}
+
+template<bool Traceback>
+static int antidiag_run_target_avx2(const Sequence* q, const int8_t* prof, int pstride, int q0,
+	const DpTarget& t, int64_t j_beg, int64_t j_end, int i_max, int16_t init_best, int xdrop,
+	AntidiagWorkspace& ws, int& best_i, int& best_j, int& best_f)
+{
+	return xdrop > 0
+		? antidiag_run_target_avx2_impl<Traceback, true>(q, prof, pstride, q0, t, j_beg, j_end, i_max, init_best, xdrop, ws, best_i, best_j, best_f)
+		: antidiag_run_target_avx2_impl<Traceback, false>(q, prof, pstride, q0, t, j_beg, j_end, i_max, init_best, 0, ws, best_i, best_j, best_f);
 }
 
 static Hsp antidiag_emit_traceback(const Sequence* q, Strand strand, int dna_len, const DpTarget& target,
