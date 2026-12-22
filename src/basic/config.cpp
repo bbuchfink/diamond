@@ -957,7 +957,7 @@ Config::Config(int argc, const char **argv, bool check_io, CommandLineParser& pa
 		if (std::chrono::system_clock::now() - release_time > std::chrono::hours(180 * 24)) {
 			set_color(Color::YELLOW, true);
 			cerr << "Warning: This version of DIAMOND is more than 180 days old. It is recommended to always use the latest version." << endl;
-			reset_color();
+			reset_color(true);
 		}
 	}
 
