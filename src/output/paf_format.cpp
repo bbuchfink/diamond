@@ -25,7 +25,7 @@ void PAFFormat::print_query_intro(Output::Info& info) const
 {
 	if (info.unaligned) {
 		info.out.write_until(info.query.title, Util::Seq::id_delimiters);
-		info.out << "\t4\t*\t0\t255\t*\t*\t0\t0\t*\t*\n";
+		info.out << '\t' << info.query.len << "\t0\t0\t*\t*\t0\t0\t0\t0\t0\t0\n";
 	}
 }
 
@@ -34,13 +34,13 @@ void PAFFormat::print_match(const HspContext& r, Output::Info& info)
 	info.out.write_until(r.query_title.c_str(), Util::Seq::id_delimiters);
 	info.out << '\t' << r.query.source().length() << '\t'
 		<< r.query_source_range().begin_ << '\t'
-		<< r.query_source_range().end_ - 1 << '\t'
+		<< r.query_source_range().end_ << '\t'
 		<< (Frame(r.frame()).strand == FORWARD ? '+' : '-') << '\t';
 	print_title(info.out, r.target_title.c_str(), false, false, "<>");
 
 	info.out << '\t' << r.subject_len << '\t'
 		<< r.subject_range().begin_ << '\t'
-		<< r.subject_range().end_ - 1 << '\t'
+		<< r.subject_range().end_ << '\t'
 		<< r.identities() << '\t'
 		<< r.length() << '\t';
 #ifdef WITH_DNA
