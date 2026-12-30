@@ -131,19 +131,34 @@ pair<Block*, int64_t> SequenceFile::load_parallel(const uint64_t max_letters, co
 	Queue<DecodedPackage*> output_queue(p * 4, p, 1, nullptr);
 	const bool byte_limited = type() == Type::FASTA || type() == Type::VOLUMED, have_oids = type() == Type::BLAST;
 	uint64_t backlog_size = 0;
+	// If any of the threads fails, the others may be blocked on a queue and have to be woken up.
+	atomic<bool> failed(false);
+	auto abort_queues = [&]() {
+		failed = true;
+		queue.abort();
+		output_queue.abort();
+		};
 	SimpleThreadPool pool;
 	auto worker = [&](const atomic<bool>& stop) {
-		while (!stop) {
-			RawChunk* c;
-			if (!queue.wait_and_dequeue(c))
-				break;
-			DecodedPackage* pkg = c->decode(flags(), filter, accs, value_traits_.seq_type);
-			output_queue.enqueue(pkg);
-			delete c;
+		try {
+			while (!stop) {
+				RawChunk* c;
+				if (!queue.wait_and_dequeue(c))
+					break;
+				const std::unique_ptr<RawChunk> chunk(c);
+				std::unique_ptr<DecodedPackage> pkg(chunk->decode(flags(), filter, accs, value_traits_.seq_type));
+				if (!output_queue.enqueue_or_abort(pkg.get()))
+					break;
+				pkg.release();
+			}
+			output_queue.close();
 		}
-		output_queue.close();
+		catch (...) {
+			abort_queues();
+			throw;
+		}
 		};
-	auto writer = [&](const atomic<bool>& stop) {
+	auto write_packages = [&](const atomic<bool>& stop) {
 		map<int, DecodedPackage*> backlog;
 		uint64_t bytes_processed = 0;
 		int next = raw_chunk_start;
@@ -168,8 +183,18 @@ pair<Block*, int64_t> SequenceFile::load_parallel(const uint64_t max_letters, co
 				++next;
 			}
 		}
-		if (!backlog.empty())
+		// After a failure packages may be missing, the failed thread reports the actual error.
+		if (!backlog.empty() && !failed)
 			throw runtime_error("SequenceFile::load_parallel");
+		};
+	auto writer = [&](const atomic<bool>& stop) {
+		try {
+			write_packages(stop);
+		}
+		catch (...) {
+			abort_queues();
+			throw;
+		}
 		};
 	for (int i = 0; i < p; ++i)
 		pool.spawn(worker);
@@ -183,14 +208,23 @@ pair<Block*, int64_t> SequenceFile::load_parallel(const uint64_t max_letters, co
 		*log_stream << "bytes=" << bytes << " backlog=" << backlog_size << endl;
 		});*/
 	do {
-		rc = raw_chunk(std::min(letters, max_letters - block_letters), load_flags);
+		try {
+			rc = raw_chunk(std::min(letters, max_letters - block_letters), load_flags);
+		}
+		catch (...) {
+			abort_queues();
+			throw;
+		}
 		if (rc->empty()) {
 			delete rc;
 			break;
 		}
 		block_letters += rc->letters() > 0 ? rc->letters() : rc->bytes();
 		bytes += rc->bytes();
-		queue.enqueue(rc);
+		if (!queue.enqueue_or_abort(rc)) {
+			delete rc;
+			break;
+		}
 	} while (!pool.stop() && block_letters < max_letters);
 	queue.close();
 	pool.join_all();

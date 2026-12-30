@@ -56,7 +56,8 @@ const SEMap<Extension::Mode> EnumTraits<Extension::Mode>::from_string = {
 	{ "full", Extension::Mode::FULL},
 	{ "none", Extension::Mode::NONE},
 	{ "global", Extension::Mode::GLOBAL},
-	{ "ref", Extension::Mode::REF}
+	{ "ref", Extension::Mode::REF},
+	{ "refv", Extension::Mode::REFV}
 };
 
 namespace Extension {

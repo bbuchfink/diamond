@@ -109,9 +109,10 @@ static void search_query_offset(const SeedLoc& q,
 
 	for (vector<uint_fast32_t>::const_iterator i = hits; i < hits_end; i += n) {
 
-		n = std::min(N, int(hits_end - i));
+		const ptrdiff_t remaining = hits_end - i;
+		n = std::min(N, int(remaining));
 		for (int j = 0; j < n; ++j) {
-			if (i + j + 8 < hits_end)
+			if (j + 8 < remaining)
 				prefetch_read(ref_seqs.data(s[*(i + j + 8)]) - window_left);
 			subjects[j] = ref_seqs.data(s[*(i + j)]) - window_left;
 		}

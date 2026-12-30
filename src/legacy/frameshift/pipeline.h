@@ -32,7 +32,7 @@ namespace ExtensionPipeline {
 			{}
 			Target& target(size_t i);
 			virtual void run(Statistics& stat, const Search::Config& cfg) override;
-			void run_swipe(bool score_only);
+			void run_swipe(bool score_only, Statistics& stat);
 			void range_ranking(const int64_t max_target_seqs);
 			DpStat& dp_stat;
 		};

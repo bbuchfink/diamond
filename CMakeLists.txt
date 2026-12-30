@@ -231,6 +231,7 @@ endif()
 
 set(DISPATCH_OBJECTS
         "src/dp/swipe/banded_3frame_swipe.cpp"
+        "src/dp/swipe/full_3frame_swipe.cpp"
         "src/dp/antidiag/banded_3frame_antidiag.cpp"
         "src/search/hamming/stage1_2.cpp"
         "src/search/stage0.cpp"
@@ -619,6 +620,16 @@ add_test(NAME galaxy_9 COMMAND ${CMAKE_COMMAND} -DNAME=galaxy_9 "-DARGS=blastx -
 add_test(NAME blastx-nanopore COMMAND ${CMAKE_COMMAND} -DNAME=blastx-nanopore "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0" ${SP})
 add_test(NAME blastx-nanopore-fna COMMAND ${CMAKE_COMMAND} -DNAME=blastx-nanopore-fna "-DARGS=blastx -q ${TD}/SRR14011045_1.fna.gz -d ${TD}/nr_10k.faa -p4 -c1 -k0" ${SP})
 add_test(NAME blastx-frameshift COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 -f 0 --swipe-xdrop 0" ${SP})
+add_test(NAME blastx-frameshift-range-culling COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift-range-culling "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 --very-sensitive -F 15 --top 10 --range-culling" ${SP})
+add_test(NAME blastx-frameshift-ref COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift-ref "-DARGS=blastx -q ${TD}/SRR14011045.37207.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --ext ref" ${SP})
+add_diamond_test(blastx-frameshift-refv "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --ext refv -f 6 qseqid sseqid evalue bitscore score")
+add_diamond_test(blastx-frameshift-refv-range-culling "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -F 15 --top 10 --range-culling --ext refv -f 6 qseqid sseqid evalue bitscore")
+add_diamond_test(blastx-frameshift-refv-ranges "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -F 15 --top 10 --ext refv -f 6 qseqid sseqid qstart qend sstart send evalue bitscore")
+# Malformed input has to be reported as an error and must not block the loader threads.
+add_test(NAME invalid-char-fasta COMMAND diamond blastx -q ${TD}/invalid_char.fna -d ${TD}/1.faa -p4 -o invalid-char-fasta.out)
+set_tests_properties(invalid-char-fasta PROPERTIES PASS_REGULAR_EXPRESSION "Invalid character in sequence" TIMEOUT 60)
+add_test(NAME malformed-fastq COMMAND diamond blastx -q ${TD}/malformed.fastq -d ${TD}/1.faa -p4 -o malformed-fastq.out)
+set_tests_properties(malformed-fastq PROPERTIES PASS_REGULAR_EXPRESSION "Malformed FASTQ record" TIMEOUT 60)
 add_diamond_test(blastx-antidiag-swipe "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --antidiag-swipe")
 add_test(NAME blastp-global-ranking COMMAND ${CMAKE_COMMAND} -DNAME=blastp-global-ranking "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -k0 --sensitive -s1 -g10 -b0.002" ${SP})
 add_test(NAME blastp-blocked COMMAND ${CMAKE_COMMAND} -DNAME=blastp-blocked "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -b0.002" ${SP})

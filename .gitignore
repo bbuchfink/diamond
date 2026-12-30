@@ -62,3 +62,6 @@ src/extra/
 /src/test/data.dmnd
 /CMakePresets.json
 /Testing/Temporary
+.claude/
+CLAUDE.md
+AGENTS.md

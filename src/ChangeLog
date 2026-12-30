@@ -1,3 +1,16 @@
+[2.2.10]
+- Fixed a bug that could cause wrong colors in console output (contributed by @kblin).
+- Improved the performance of extension in frameshift alignment mode in conjunction with `--range-culling`
+  (contributed by @jeremyratcliffgdm).
+- Fixed a bug that could cause unaligned queries not to be reported when using `--unal 1` (contributed by
+  @prestonlimlianjie).
+- Added the option `--antidiag-swipe` to enable a new Smith Waterman kernel for frameshift alignment mode
+  (contributed by @jeremyratcliffgdm).
+- Added the option `--ext ref` for computing full matrix Smith Waterman extensions.
+- Added the option `--ext refv` for computing full matrix Smith Waterman extensions using a vectorized kernel (score only).
+- Fixed a bug that could cause hanging instead of an error when loading sequence files.
+- Added support for the `--no-ranking` option in frameshift alignment mode.
+
 [2.2.9]
 - Added the `recover` workflow to restore and continue interrupted or failed clustering workflows using
   the `--parallel-tmpdir` option.

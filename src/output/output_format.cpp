@@ -257,8 +257,18 @@ OutputFormat* init_output(int64_t& max_target_seqs)
 	}
 	else
 		*message_stream << "Percentage range of top alignment score to report hits: " << config.toppercent << endl;
-	if (config.frame_shift != 0 && (output_format->hsp_values != HspValues::NONE || config.query_range_culling))
-		output_format->hsp_values = HspValues::TRANSCRIPT;
+	// The frame at the start of a frameshift alignment is only known from the traceback.
+	const TabularFormat* tab = dynamic_cast<const TabularFormat*>(output_format);
+	const auto has_field = [tab](FieldId id) { return tab && std::find(tab->fields.begin(), tab->fields.end(), id) != tab->fields.end(); };
+	const bool need_frame = has_field(FieldId::QFrame);
+	if (config.frame_shift != 0) {
+		// The vectorized full matrix extension computes the ranges of the alignments without traceback, but not the values
+		// derived from them that are used by the approximate identity field and the edge format.
+		const bool ranges_available = config.extension_mode == "refv" && !need_frame && !has_field(FieldId::ApproxPIdent)
+			&& (tab || output_format->hsp_values == HspValues::NONE) && flag_only(output_format->hsp_values, HspValues::COORDS);
+		if (output_format->hsp_values != HspValues::NONE || need_frame || config.query_range_culling)
+			output_format->hsp_values = ranges_available ? HspValues::COORDS : HspValues::TRANSCRIPT;
+	}
 	*log_stream << "DP fields: " << (unsigned)output_format->hsp_values << endl;
 	return output_format;
 }

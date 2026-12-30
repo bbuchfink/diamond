@@ -259,6 +259,11 @@ void Statistics::print() const
 	*log_stream << "Time (Anchored SWIPE Add)    = " << (double)data_[TIME_ANCHORED_SWIPE_ADD] / 1e6 << "s (CPU)" << endl;
 	*log_stream << "Time (Anchored SWIPE Output) = " << (double)data_[TIME_ANCHORED_SWIPE_OUTPUT] / 1e6 << "s (CPU)" << endl;
 	*log_stream << "Time (Anchored SWIPE)        = " << (double)data_[TIME_ANCHORED_SWIPE] / 1e6 << "s (CPU)" << endl;
+	*log_stream << "Time (Banded 3-frame SWIPE)  = " << (double)data_[TIME_BANDED_3FRAME_SWIPE] / 1e6 << "s (CPU)" << endl;
+	*log_stream << "Time (Ungapped stage)        = " << (double)data_[TIME_UNGAPPED_STAGE] / 1e6 << "s (CPU)" << endl;
+	*log_stream << "Time (Ranking)               = " << (double)data_[TIME_RANKING] / 1e6 << "s (CPU)" << endl;
+	*log_stream << "Time (Score only culling)    = " << (double)data_[TIME_SCORE_ONLY_CULLING] / 1e6 << "s (CPU)" << endl;
+	*log_stream << "Time (Inner culling)         = " << (double)data_[TIME_INNER_CULLING] / 1e6 << "s (CPU)" << endl;
 	*log_stream << "Time (Smith Waterman TB)     = " << (double)data_[TIME_TRACEBACK_SW] / 1e6 << "s (CPU)" << endl;
 	*log_stream << "Time (Smith Waterman-32)     = " << (double)data_[TIME_EXT_32] / 1e6 << "s (CPU)" << endl;
 	*log_stream << "Time (Traceback)             = " << (double)data_[TIME_TRACEBACK] / 1e6 << "s (CPU)" << endl;

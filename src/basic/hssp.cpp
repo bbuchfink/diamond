@@ -51,10 +51,12 @@ HspContext& HspContext::parse(const OutputFormat* output_format)
 		return *this;
 	}
 	if (hsp_.seed_only || (output_format && !flag_any(output_format->hsp_values, HspValues::TRANSCRIPT) && config.command != Config::view)) {
-		hsp_.query_source_range = TranslatedPosition::absolute_interval(
-			TranslatedPosition(hsp_.query_range.begin_, Frame(hsp_.frame)),
-			TranslatedPosition(hsp_.query_range.end_, Frame(hsp_.frame)),
-			(int)query.source().length());
+		// A frameshift alignment may end in a different frame, so its source range cannot be derived from the translated range.
+		if (config.frame_shift == 0)
+			hsp_.query_source_range = TranslatedPosition::absolute_interval(
+				TranslatedPosition(hsp_.query_range.begin_, Frame(hsp_.frame)),
+				TranslatedPosition(hsp_.query_range.end_, Frame(hsp_.frame)),
+				(int)query.source().length());
 		hsp_.subject_source_range = hsp_.subject_range;
 		if (!hsp_.seed_only && subject_seq.length() > 0)
 			hsp_.approx_id = hsp_.approx_id_percent(this->query.index(hsp_.frame), subject_seq);
@@ -351,6 +353,7 @@ Hsp::Hsp(const IntermediateRecord& r, unsigned query_source_len, Loc qlen, Loc t
 		else
 			query_range.end_ = r.query_end + 1;
 		subject_range.end_ = r.subject_end;
+		query_source_range = r.absolute_query_range();
 	}
 }
 

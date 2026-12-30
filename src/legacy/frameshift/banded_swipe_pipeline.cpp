@@ -40,6 +40,11 @@ using std::vector;
 
 namespace ExtensionPipeline { namespace BandedSwipe {
 
+static bool full_matrix(::Extension::Mode mode)
+{
+	return mode == ::Extension::Mode::REF || mode == ::Extension::Mode::REFV;
+}
+
 struct Target : public ::Target
 {
 
@@ -65,7 +70,7 @@ struct Target : public ::Target
 	{
 		if (end == begin) return;
 		const int band = config.padding, d_min = -int(subject.length() - 1), d_max = int(mapper.query_seq(0).length() - 1);
-		if (mapper.metadata.extension_mode == ::Extension::Mode::REF) {
+		if (full_matrix(mapper.metadata.extension_mode)) {
 			v.emplace_back(subject, subject.length(), d_min, d_max, target_idx, 0);
 			return;
 		}
@@ -925,7 +930,7 @@ Target& Pipeline::target(size_t i)
 	return (Target&)(this->targets[i]);
 }
 
-void Pipeline::run_swipe(bool score_only)
+void Pipeline::run_swipe(bool score_only, Statistics& stat)
 {
 	vector<DpTarget> vf, vr;
 	for (int64_t i = 0; i < n_targets(); ++i)
@@ -935,9 +940,20 @@ void Pipeline::run_swipe(bool score_only)
 		hsp = full_3frame_sw(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, score_only, target_parallel);
 		hsp.splice(hsp.end(), full_3frame_sw(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, score_only, target_parallel));
 	}
+	else if (metadata.extension_mode == ::Extension::Mode::REFV) {
+		if (!score_only)
+			throw std::runtime_error("--ext refv does not support traceback.");
+		// The ranges are needed for the range culling or the output, and are final since there is no traceback.
+		const bool query_ranges = config.query_range_culling || metadata.output_format->hsp_values != HspValues::NONE;
+		hsp = full_3frame_swipe(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, query_ranges, target_parallel);
+		hsp.splice(hsp.end(), full_3frame_swipe(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, query_ranges, target_parallel));
+	}
 	else {
+		TaskTimer timer;
 		hsp = banded_3frame_swipe(translated_query, FORWARD, vf.begin(), vf.end(), this->dp_stat, score_only, target_parallel);
 		hsp.splice(hsp.end(), banded_3frame_swipe(translated_query, REVERSE, vr.begin(), vr.end(), this->dp_stat, score_only, target_parallel));
+		if (!target_parallel)
+			stat.inc(Statistics::TIME_BANDED_3FRAME_SWIPE, timer.microseconds());
 	}
 	
 	while (!hsp.empty()) {
@@ -956,6 +972,17 @@ void build_ranking_worker(PtrVector<::Target>::iterator begin, PtrVector<::Targe
 	}
 }
 
+// True if neither the output format nor the HSP filters need anything beyond the score of the
+// alignments, so that the full matrix kernel can run without traceback. The vectorized kernel also provides
+// the ranges of the alignments without traceback.
+static bool score_only_output(const Search::Config& cfg)
+{
+	const HspValues available = cfg.extension_mode == ::Extension::Mode::REFV ? HspValues::COORDS : HspValues::NONE;
+	return full_matrix(cfg.extension_mode)
+		&& flag_only(cfg.output_format->hsp_values, available)
+		&& ::Extension::filter_hspvalues() == HspValues::NONE;
+}
+
 void Pipeline::run(Statistics &stat, const Search::Config& cfg)
 {
 	TaskTimer timer("Init banded swipe pipeline", target_parallel ? 3 : UINT_MAX);
@@ -968,21 +995,25 @@ void Pipeline::run(Statistics &stat, const Search::Config& cfg)
 		timer.go("Ungapped stage");
 		for (int64_t i = 0; i < n_targets(); ++i)
 			target(i).ungapped_stage(*this);
-		timer.go("Ranking");
-		if (!config.query_range_culling)
-			rank_targets(config.rank_ratio == -1 ? 0.4 : config.rank_ratio, config.rank_factor == -1.0 ? 1e3 : config.rank_factor, cfg.max_target_seqs);
-		else
-			range_ranking(cfg.max_target_seqs);
+		// Without ranking, all targets are extended and only culled based on their extension scores.
+		if (!config.no_ranking) {
+			timer.go("Ranking");
+			if (!config.query_range_culling)
+				rank_targets(config.rank_ratio == -1 ? 0.4 : config.rank_ratio, config.rank_factor == -1.0 ? 1e3 : config.rank_factor, cfg.max_target_seqs);
+			else
+				range_ranking(cfg.max_target_seqs);
+		}
 	}
 	else {
 		timer.finish();
 		*log_stream << "Query: " << query_id << "; Seed hits: " << seed_hits.size() << "; Targets: " << n_targets() << endl;
 	}
 
-	if (n_targets() > cfg.max_target_seqs || config.toppercent.present()) {
+	const bool score_only = score_only_output(cfg), ranking_pass = n_targets() > cfg.max_target_seqs || config.toppercent.present();
+	if (ranking_pass) {
 		stat.inc(Statistics::TARGET_HITS1, n_targets());
 		timer.go("Swipe (score only)");
-		run_swipe(true);
+		run_swipe(true, stat);
 
 		if (target_parallel) {
 			timer.go("Building score ranking intervals");
@@ -1025,18 +1056,23 @@ void Pipeline::run(Statistics &stat, const Search::Config& cfg)
 			for (int64_t i = 0; i < n_targets(); ++i)
 				target(i).set_filter_score();
 			score_only_culling(cfg.max_target_seqs);
+			stat.inc(Statistics::TIME_SCORE_ONLY_CULLING, timer.microseconds());
 		}
 	}
 
-	timer.go("Swipe (traceback)");
 	stat.inc(Statistics::TARGET_HITS2, n_targets());
-	for (int64_t i = 0; i < n_targets(); ++i)
-		target(i).reset();
-	run_swipe(false);
+	// The HSPs of a preceding score only pass are final if no traceback is needed.
+	if (!score_only || !ranking_pass) {
+		timer.go(score_only ? "Swipe (score only)" : "Swipe (traceback)");
+		for (int64_t i = 0; i < n_targets(); ++i)
+			target(i).reset();
+		run_swipe(score_only, stat);
+	}
 
 	timer.go("Inner culling");
 	for (int64_t i = 0; i < n_targets(); ++i)
 		target(i).finish(*this);
+	stat.inc(Statistics::TIME_INNER_CULLING, timer.microseconds());
 }
 
 }}
