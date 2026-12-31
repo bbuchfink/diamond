@@ -28,6 +28,13 @@ using std::vector;
 
 void init_daa(File& f)
 {
+	// The header is completed by seeking back to it after the alignments have been written.
+	try {
+		f.seek(0, SEEK_CUR);
+	}
+	catch (const std::runtime_error&) {
+		throw std::runtime_error("DAA format cannot be written to a pipe. Use --out/-o to write to a file.");
+	}
 	DAA_header1 h1;
 	f.write(&h1, sizeof(h1));
 	DAA_header2 h2_;
