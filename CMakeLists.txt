@@ -630,6 +630,9 @@ add_test(NAME invalid-char-fasta COMMAND diamond blastx -q ${TD}/invalid_char.fn
 set_tests_properties(invalid-char-fasta PROPERTIES PASS_REGULAR_EXPRESSION "Invalid character in sequence" TIMEOUT 60)
 add_test(NAME malformed-fastq COMMAND diamond blastx -q ${TD}/malformed.fastq -d ${TD}/1.faa -p4 -o malformed-fastq.out)
 set_tests_properties(malformed-fastq PROPERTIES PASS_REGULAR_EXPRESSION "Malformed FASTQ record" TIMEOUT 60)
+# ctest reads the output through a pipe, which the DAA format cannot be written to.
+add_test(NAME daa-pipe COMMAND diamond blastp -q ${TD}/1.faa -d ${TD}/2.faa -p1 -f 100)
+set_tests_properties(daa-pipe PROPERTIES PASS_REGULAR_EXPRESSION "DAA format cannot be written to a pipe" TIMEOUT 60)
 add_diamond_test(blastx-antidiag-swipe "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --antidiag-swipe")
 add_test(NAME blastp-global-ranking COMMAND ${CMAKE_COMMAND} -DNAME=blastp-global-ranking "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -k0 --sensitive -s1 -g10 -b0.002" ${SP})
 add_test(NAME blastp-blocked COMMAND ${CMAKE_COMMAND} -DNAME=blastp-blocked "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -b0.002" ${SP})
