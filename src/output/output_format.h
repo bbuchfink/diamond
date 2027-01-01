@@ -212,8 +212,9 @@ struct TabularFormat : public OutputFormat
 
 struct PAFFormat : public OutputFormat
 {
-	PAFFormat():
-		OutputFormat(paf, HspValues::TRANSCRIPT, Output::Flags::SSEQID | Output::Flags::DEFAULT_REPORT_UNALIGNED)
+	PAFFormat(bool revised = false):
+		OutputFormat(paf, HspValues::TRANSCRIPT, Output::Flags::SSEQID | Output::Flags::DEFAULT_REPORT_UNALIGNED),
+		revised(revised)
 	{}
 	virtual void print_query_intro(Output::Info& info) const override;
 	virtual void print_match(const HspContext& r, Output::Info& info) override;
@@ -223,6 +224,8 @@ struct PAFFormat : public OutputFormat
 	{
 		return new PAFFormat(*this);
 	}
+	// Follow the PAF specification for end coordinates and unaligned queries
+	const bool revised;
 };
 
 struct SamFormat : public OutputFormat

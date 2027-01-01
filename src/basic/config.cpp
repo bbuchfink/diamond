@@ -338,6 +338,7 @@ Config::Config(int argc, const char **argv, bool check_io, CommandLineParser& pa
 \t101 = SAM\n\
 \t102 = Taxonomic classification\n\
 \t103 = PAF\n\
+\tpafr = PAF with end coordinates and unaligned queries as in the PAF specification\n\
 \t104 = JSON (flat)\n\n\
 \tValues 6 and 104 may be followed by a space-separated list of these keywords:\n\n";
 

@@ -204,6 +204,8 @@ OutputFormat* get_output_format()
 		return new TaxonFormat;
 	else if (f[0] == "paf" || f[0] == "103")
 		return new PAFFormat;
+	else if (f[0] == "pafr")
+		return new PAFFormat(true);
 #ifdef WITH_MCL
 	else if (f[0] == "bin1")
 		return new Bin1_format;
@@ -215,7 +217,7 @@ OutputFormat* get_output_format()
     else if(f[0] == "json-flat" || f[0] == "104")
         return new TabularFormat(true);
 	else
-		throw std::runtime_error("Invalid output format: " + f[0] + "\nAllowed values: 0,5,xml,6,tab,100,daa,101,sam,102,103,104,paf");
+		throw std::runtime_error("Invalid output format: " + f[0] + "\nAllowed values: 0,5,xml,6,tab,100,daa,101,sam,102,103,104,paf,pafr");
 }
 
 OutputFormat* init_output(int64_t& max_target_seqs)
