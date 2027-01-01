@@ -370,6 +370,7 @@ struct Config
 	std::string aln_out;
 	Option<int64_t> composition_matrix_sample_size;
 	std::string reps_out;
+	bool hamming_dist_boundary_check;
 	bool keep_temp_files;
 	std::string fasta_index_file;
 	int daa_build_version;

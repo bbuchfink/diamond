@@ -192,6 +192,7 @@ void Statistics::print() const
 	*log_stream << "Hits (filter stage 3B) = " << data_[TENTATIVE_MATCHES3B] << " (" << data_[TENTATIVE_MATCHES3B] * 100.0 / data_[TENTATIVE_MATCHES3] << " %)" << endl;
 	//log_stream << "Hits (filter stage 4) = " << data_[TENTATIVE_MATCHES4] << " (" << data_[TENTATIVE_MATCHES4] * 100.0 / data_[TENTATIVE_MATCHES3] << " %)" << endl;
 	*log_stream << "Target hits (stage 0) = " << data_[TARGET_HITS0] << endl;
+	*log_stream << "Target hits (HDF)     = " << data_[TARGET_HITS_HDF] << endl;
 	*log_stream << "Target hits (stage 1) = " << data_[TARGET_HITS1] << endl;
 	*log_stream << "Target hits (stage 2) = " << data_[TARGET_HITS2] << endl;
 	*log_stream << "Target hits (stage 3) = " << data_[TARGET_HITS3] << " (" << data_[TARGET_HITS3_CBS] << " (" << (double)data_[TARGET_HITS3_CBS] * 100.0 / data_[TARGET_HITS3] << "%) with CBS)" << endl;

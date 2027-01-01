@@ -392,6 +392,10 @@ vector<Match> extend(BlockId query_id, Search::Hit* begin, Search::Hit* end, con
 		? load_hits(begin, end, cfg.target->seqs(), [query_id, &cfg](BlockId target) { return identical_target(query_id, target, cfg); })
 		: load_hits(begin, end, cfg.target->seqs());
 	stat.inc(Statistics::TARGET_HITS0, l.target_block_ids.size());
+	if (config.hamming_dist_boundary_check) {
+		filter_hamming_boundary_crossings(l, query.sequence.data(), query.sequence.front().length(), cfg.target->seqs(), cfg.hamming_filter_id);
+		stat.inc(Statistics::TARGET_HITS_HDF, l.target_block_ids.size());
+	}
 	stat.inc(Statistics::TIME_LOAD_HIT_TARGETS, timer.microseconds());
 	timer.finish();
 

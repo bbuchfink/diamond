@@ -30,12 +30,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "util/system/system.h"
 #include "util/enum.h"
 #include "basic/config.h"
-#ifdef _MSC_VER
+#ifdef _WIN32
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+#ifdef _MSC_VER
 #define NT_SUCCESS(Status) (((NTSTATUS)(Status)) >= 0)
 #define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001L)
-#define WIN32_LEAN_AND_MEAN
-#include <Windows.h>
 #include <bcrypt.h>
 #endif
 
@@ -261,6 +267,9 @@ void File::seek(int64_t p, int origin, bool allow_compressed)
 	if(decompressor_ && decompressor_->lib() != CompressionLib::NONE && (p != 0 || origin != SEEK_SET) && !allow_compressed)
 		throw runtime_error("Seeking is not supported for compressed files.");
 #ifdef WIN32
+	// Seeking on a pipe is undefined on Windows and can report success without having any effect.
+	if (GetFileType((HANDLE)_get_osfhandle(_fileno(file_))) == FILE_TYPE_PIPE)
+		throw std::runtime_error("Error calling fseek: Seeking is not supported for pipes.");
 	if (_fseeki64(file_, p, origin) != 0) {
 		throw std::runtime_error("Error calling fseek: " + std::string(strerror(errno)));
 	}

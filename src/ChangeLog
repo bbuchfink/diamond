@@ -10,6 +10,8 @@
 - Added the option `--ext refv` for computing full matrix Smith Waterman extensions using a vectorized kernel (score only).
 - Fixed a bug that could cause hanging instead of an error when loading sequence files.
 - Added support for the `--no-ranking` option in frameshift alignment mode.
+- Restored the option `--hamming-dist-boundary-check` to clip the hamming distance filter against
+  sequence boundaries.
 
 [2.2.9]
 - Added the `recover` workflow to restore and continue interrupted or failed clustering workflows using
