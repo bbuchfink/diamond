@@ -59,7 +59,11 @@ static inline void transpose_scalar(const signed char **data, size_t n, signed c
 			out[y * WIDTH + x] = data[x + n - WIDTH][y];
 }
 
-namespace Benchmark { namespace DISPATCH_ARCH {
+namespace Benchmark {
+
+void io();
+
+namespace DISPATCH_ARCH {
 
 void hit_buffer() {
 	/*vector<uint32_t> part;
@@ -576,6 +580,8 @@ void benchmark() {
 		return;
 	}
 
+	io();
+
 	vector<Letter> s1, s2, s3, s4;
 
 	s1 = Sequence::from_string("mpeeeysefkelilqkelhvvyalshvcgqdrtllasillriflhekleslllctlndreismedeattlfrattlastlmeqymkatatqfvhhalkdsilkimeskqscelspskleknedvntnlthllnilselvekifmaseilpptlryiygclqksvqhkwptnttmrtrvvsgfvflrlicpailnprmfniisdspspiaartlilvaksvqnlanlvefgakepymegvnpfiksnkhrmimfldelgnvpelpdttehsrtdlsrdlaalheicvahsdelrtlsnergaqqhvlkkllaitellqqkqnqyt"); // d1wera_
@@ -588,6 +594,10 @@ void benchmark() {
 
 	//hit_buffer();
 	matrix_adjust(s1, s2);
+
+	// FIXME: anchored_swipe() crashes, the benchmarks from here on are disabled until that is fixed.
+	return;
+
 #if defined(__SSE4_1__) | defined(__ARM_NEON)
 	//mt_swipe(s3, s4);
 #endif

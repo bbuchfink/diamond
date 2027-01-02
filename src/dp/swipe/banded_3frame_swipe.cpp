@@ -671,10 +671,10 @@ template list<Hsp> banded_3frame_swipe_targets<ScoreVector<int16_t, SHRT_MIN>>(v
 list<Hsp> banded_3frame_swipe(const TranslatedSequence &query, Strand strand, vector<DpTarget>::iterator target_begin, vector<DpTarget>::iterator target_end, DpStat &stat, bool score_only, bool parallel)
 {
 	bool pre_sorted = false;
-#if defined(__AVX2__) && ARCH_AVX2_KERNELS
-	if (config.antidiag_swipe && !parallel) {
+#if defined(__SSE2__) | defined(__ARM_NEON)
+	if (!parallel) {
 		list<Hsp> out;
-		if (banded_3frame_antidiag_swipe(query, strand, target_begin, target_end, stat, score_only, out))
+		if (banded_3frame_antidiag_sw(query, strand, target_begin, target_end, stat, score_only, out))
 			return out;
 		pre_sorted = true;
 	}

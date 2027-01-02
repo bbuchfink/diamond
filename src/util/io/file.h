@@ -81,10 +81,14 @@ struct File {
 
 	template<typename It>
 	void read_to(It dst, char delimiter) {
-		const ssize_t n = decompressor_->getdelim(&line_buf_, &line_buf_size_, delimiter, file_);
+		ssize_t n = decompressor_->getdelim(&line_buf_, &line_buf_size_, delimiter, file_);
 		if (ferror(file_))
 			throw std::runtime_error("Error reading file " + file_name_ + ". " + strerror(errno));
-		std::copy(line_buf_, line_buf_ + n, dst);
+		// getdelim includes the delimiter in the returned data.
+		if (n > 0 && line_buf_[n - 1] == delimiter)
+			--n;
+		if (n > 0)
+			std::copy(line_buf_, line_buf_ + n, dst);
 	}
 
 	uint64_t read_to_fasta_record_end(std::string& dst);

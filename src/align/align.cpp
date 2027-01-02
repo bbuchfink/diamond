@@ -228,7 +228,7 @@ void align_queries(File* output_file, Search::Config& cfg)
 {
 	MEM_SCOPE("align/main-thread");	
 	MemProfile::reset_peaks();
-	const uint64_t mem_limit = config.memory_limit.present() ? Util::String::interpret_number(config.memory_limit.get_present()) : config.block_size() * (9.0 * 2 / config.lowmem_ + 2);
+	const uint64_t mem_limit = config.memory_limit.present() ? Util::String::interpret_number(config.memory_limit.get_present()) : config.block_size() * (9.0 * 2 / cfg.index_chunks + 2);
 
 	pair<BlockId, BlockId> query_range;
 	TaskTimer timer("Allocating memory", 3);

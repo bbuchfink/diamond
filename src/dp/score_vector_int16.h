@@ -108,6 +108,19 @@ struct ScoreVector<int16_t, DELTA>
 		return *this;
 	}
 
+	ScoreVector operator&(const ScoreVector& rhs) const {
+		return ScoreVector(_mm256_and_si256(data_, rhs.data_));
+	}
+
+	ScoreVector operator|(const ScoreVector& rhs) const {
+		return ScoreVector(_mm256_or_si256(data_, rhs.data_));
+	}
+
+	// Shifts the bits of each channel left.
+	ScoreVector operator<<(int n) const {
+		return ScoreVector(_mm256_slli_epi16(data_, n));
+	}
+
 	ScoreVector& operator++() {
 		data_ = _mm256_adds_epi16(data_, _mm256_set1_epi16(1));
 		return *this;
@@ -134,6 +147,21 @@ struct ScoreVector<int16_t, DELTA>
 
 	friend uint32_t cmp_mask(const ScoreVector&v, const ScoreVector&w) {
 		return _mm256_movemask_epi8(_mm256_cmpeq_epi16(v.data_, w.data_));
+	}
+
+	// Like cmp_mask, for v > w.
+	friend uint32_t cmpgt_mask(const ScoreVector& v, const ScoreVector& w) {
+		return (uint32_t)_mm256_movemask_epi8(_mm256_cmpgt_epi16(v.data_, w.data_));
+	}
+
+	// Computes max(v - w, 0) for non-negative v and w.
+	friend ScoreVector sub_floor_zero(const ScoreVector& v, const ScoreVector& w) {
+		return ScoreVector(_mm256_subs_epu16(v.data_, w.data_));
+	}
+
+	// Moves each channel i to i + 1 and sets channel 0 to x.
+	friend ScoreVector shift_in(const ScoreVector& v, int16_t x) {
+		return ScoreVector(_mm256_alignr_epi8(v.data_, _mm256_permute2x128_si256(_mm256_set1_epi16(x), v.data_, 0x20), 14));
 	}
 
 	friend ScoreVector max(const ScoreVector& lhs, const ScoreVector& rhs)
@@ -199,6 +227,15 @@ static inline int16_t extract(ScoreVector<int16_t, DELTA> sv) {
 template<int DELTA>
 static inline ScoreVector<int16_t, DELTA> blend(const ScoreVector<int16_t, DELTA>& v, const ScoreVector<int16_t, DELTA>& w, const ScoreVector<int16_t, DELTA>& mask) {
 	return ScoreVector<int16_t, DELTA>(_mm256_blendv_epi8(v.data_, w.data_, mask.data_));
+}
+
+// Stores the last channel of each of the 8 vectors to dst.
+template<int DELTA>
+static inline void store_last_channel(const ScoreVector<int16_t, DELTA>(&v)[8], int16_t* dst) {
+	const __m256i v01 = _mm256_unpackhi_epi16(v[0].data_, v[1].data_), v23 = _mm256_unpackhi_epi16(v[2].data_, v[3].data_),
+		v45 = _mm256_unpackhi_epi16(v[4].data_, v[5].data_), v67 = _mm256_unpackhi_epi16(v[6].data_, v[7].data_);
+	const __m256i r = _mm256_unpackhi_epi64(_mm256_unpackhi_epi32(v01, v23), _mm256_unpackhi_epi32(v45, v67));
+	_mm_storeu_si128((__m128i*)dst, _mm256_extracti128_si256(r, 1));
 }
 
 #elif defined(__ARM_NEON)
@@ -287,6 +324,19 @@ struct ScoreVector<int16_t, DELTA>
 		return *this;
 	}
 
+	ScoreVector operator&(const ScoreVector& rhs) const {
+		return ScoreVector(vandq_s16(data_, rhs.data_));
+	}
+
+	ScoreVector operator|(const ScoreVector& rhs) const {
+		return ScoreVector(vorrq_s16(data_, rhs.data_));
+	}
+
+	// Shifts the bits of each channel left.
+	ScoreVector operator<<(int n) const {
+		return ScoreVector(vshlq_s16(data_, vdupq_n_s16((int16_t)n)));
+	}
+
 	ScoreVector& operator++() {
 		data_ = vqaddq_s16(data_, vdupq_n_s16(1));
 		return *this;
@@ -302,6 +352,27 @@ struct ScoreVector<int16_t, DELTA>
 
 	friend uint32_t cmp_mask(const ScoreVector&v, const ScoreVector&w) {
 		return vmaskq_s8(vreinterpretq_s8_u16(vceqq_s16(v.data_, w.data_)));
+	}
+
+	// Like cmp_mask, for v > w.
+	friend uint32_t cmpgt_mask(const ScoreVector& v, const ScoreVector& w) {
+		static const uint16_t BITS[8] = { 0x3, 0xc, 0x30, 0xc0, 0x300, 0xc00, 0x3000, 0xc000 };
+		const uint16x8_t m = vandq_u16(vcgtq_s16(v.data_, w.data_), vld1q_u16(BITS));
+#ifdef __aarch64__
+		return vaddvq_u16(m);
+#else
+		return (uint32_t)vhsumq_u16(m);
+#endif
+	}
+
+	// Computes max(v - w, 0) for non-negative v and w.
+	friend ScoreVector sub_floor_zero(const ScoreVector& v, const ScoreVector& w) {
+		return ScoreVector(vreinterpretq_s16_u16(vqsubq_u16(vreinterpretq_u16_s16(v.data_), vreinterpretq_u16_s16(w.data_))));
+	}
+
+	// Moves each channel i to i + 1 and sets channel 0 to x.
+	friend ScoreVector shift_in(const ScoreVector& v, int16_t x) {
+		return ScoreVector(vextq_s16(vdupq_n_s16(x), v.data_, 7));
 	}
 
 	ScoreVector& max(const ScoreVector&rhs)
@@ -322,6 +393,11 @@ struct ScoreVector<int16_t, DELTA>
 	}
 
 	void store(int16_t *ptr) const
+	{
+		vst1q_s16(ptr, data_);
+	}
+
+	void store_aligned(int16_t* ptr) const
 	{
 		vst1q_s16(ptr, data_);
 	}
@@ -362,9 +438,22 @@ struct ScoreVector<int16_t, DELTA>
 		return s;
 	}
 
+	static ScoreVector load_aligned(const int16_t* x) {
+		return ScoreVector(vld1q_s16(x));
+	}
+
 	int16x8_t data_;
 
 };
+
+// Stores the last channel of each of the 8 vectors to dst.
+template<int DELTA>
+static inline void store_last_channel(const ScoreVector<int16_t, DELTA>(&v)[8], int16_t* dst) {
+	const int32x4_t v01 = vreinterpretq_s32_s16(vtrnq_s16(v[0].data_, v[1].data_).val[1]), v23 = vreinterpretq_s32_s16(vtrnq_s16(v[2].data_, v[3].data_).val[1]),
+		v45 = vreinterpretq_s32_s16(vtrnq_s16(v[4].data_, v[5].data_).val[1]), v67 = vreinterpretq_s32_s16(vtrnq_s16(v[6].data_, v[7].data_).val[1]);
+	const int32x4_t lo = vtrnq_s32(v01, v23).val[1], hi = vtrnq_s32(v45, v67).val[1];
+	vst1q_s16(dst, vreinterpretq_s16_s32(vcombine_s32(vget_high_s32(lo), vget_high_s32(hi))));
+}
 
 #elif defined(__SSE2__)
 
@@ -454,6 +543,19 @@ struct ScoreVector<int16_t, DELTA>
 		return *this;
 	}
 
+	ScoreVector operator&(const ScoreVector& rhs) const {
+		return ScoreVector(_mm_and_si128(data_, rhs.data_));
+	}
+
+	ScoreVector operator|(const ScoreVector& rhs) const {
+		return ScoreVector(_mm_or_si128(data_, rhs.data_));
+	}
+
+	// Shifts the bits of each channel left.
+	ScoreVector operator<<(int n) const {
+		return ScoreVector(_mm_slli_epi16(data_, n));
+	}
+
 	ScoreVector& operator++() {
 		data_ = _mm_adds_epi16(data_, _mm_set1_epi16(1));
 		return *this;
@@ -476,6 +578,21 @@ struct ScoreVector<int16_t, DELTA>
 	{
 		data_ = _mm_max_epi16(data_, rhs.data_);
 		return *this;
+	}
+
+	// Like cmp_mask, for v > w.
+	friend uint32_t cmpgt_mask(const ScoreVector& v, const ScoreVector& w) {
+		return (uint32_t)_mm_movemask_epi8(_mm_cmpgt_epi16(v.data_, w.data_));
+	}
+
+	// Computes max(v - w, 0) for non-negative v and w.
+	friend ScoreVector sub_floor_zero(const ScoreVector& v, const ScoreVector& w) {
+		return ScoreVector(_mm_subs_epu16(v.data_, w.data_));
+	}
+
+	// Moves each channel i to i + 1 and sets channel 0 to x.
+	friend ScoreVector shift_in(const ScoreVector& v, int16_t x) {
+		return ScoreVector(_mm_insert_epi16(_mm_slli_si128(v.data_, 2), x, 0));
 	}
 
 	friend ScoreVector max(const ScoreVector& lhs, const ScoreVector&rhs)
@@ -549,6 +666,14 @@ static inline ScoreVector<int16_t, DELTA> blend(const ScoreVector<int16_t, DELTA
 template<int i, int DELTA>
 static inline int16_t extract(ScoreVector<int16_t, DELTA> sv) {
 	return 0;
+}
+
+// Stores the last channel of each of the 8 vectors to dst.
+template<int DELTA>
+static inline void store_last_channel(const ScoreVector<int16_t, DELTA>(&v)[8], int16_t* dst) {
+	const __m128i v01 = _mm_unpackhi_epi16(v[0].data_, v[1].data_), v23 = _mm_unpackhi_epi16(v[2].data_, v[3].data_),
+		v45 = _mm_unpackhi_epi16(v[4].data_, v[5].data_), v67 = _mm_unpackhi_epi16(v[6].data_, v[7].data_);
+	_mm_storeu_si128((__m128i*)dst, _mm_unpackhi_epi64(_mm_unpackhi_epi32(v01, v23), _mm_unpackhi_epi32(v45, v67)));
 }
 
 #else

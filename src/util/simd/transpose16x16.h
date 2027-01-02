@@ -127,6 +127,41 @@ static inline void transpose(const signed char **data, size_t n, signed char *ou
 	_mm_store_si128(ptr, r15);
 }
 
+/* Transposes an 8x16 block of 8 bit values: 16 values are read from each of the 8 input pointers, and the 16
+   output rows of 8 values are written consecutively to `out`, which has to be 16 byte aligned. */
+static inline void transpose_8x16(const signed char* const* data, signed char* out) {
+	__m128i t;
+	__m128i r0 = _mm_loadu_si128((const __m128i*)data[0]), r1 = _mm_loadu_si128((const __m128i*)data[1]);
+	__m128i r2 = _mm_loadu_si128((const __m128i*)data[2]), r3 = _mm_loadu_si128((const __m128i*)data[3]);
+	__m128i r4 = _mm_loadu_si128((const __m128i*)data[4]), r5 = _mm_loadu_si128((const __m128i*)data[5]);
+	__m128i r6 = _mm_loadu_si128((const __m128i*)data[6]), r7 = _mm_loadu_si128((const __m128i*)data[7]);
+
+	UNPACK128_LO_HI_EPI8(0, 1)
+	UNPACK128_LO_HI_EPI8(2, 3)
+	UNPACK128_LO_HI_EPI8(4, 5)
+	UNPACK128_LO_HI_EPI8(6, 7)
+
+	UNPACK128_LO_HI_EPI16(0, 2)
+	UNPACK128_LO_HI_EPI16(4, 6)
+	UNPACK128_LO_HI_EPI16(1, 3)
+	UNPACK128_LO_HI_EPI16(5, 7)
+
+	UNPACK128_LO_HI_EPI32(0, 4)
+	UNPACK128_LO_HI_EPI32(2, 6)
+	UNPACK128_LO_HI_EPI32(1, 5)
+	UNPACK128_LO_HI_EPI32(3, 7)
+
+	__m128i* ptr = (__m128i*)out;
+	_mm_store_si128(ptr++, r0);
+	_mm_store_si128(ptr++, r4);
+	_mm_store_si128(ptr++, r2);
+	_mm_store_si128(ptr++, r6);
+	_mm_store_si128(ptr++, r1);
+	_mm_store_si128(ptr++, r5);
+	_mm_store_si128(ptr++, r3);
+	_mm_store_si128(ptr, r7);
+}
+
 #elif defined(__ARM_NEON)
 
 #define UNPACK128_LO_HI_EPI8(a, b) t_s8 = vtrnq_s8(r##a, r##b); \
@@ -213,6 +248,43 @@ static inline void transpose(const signed char **data, size_t n, signed char *ou
 	STORE_HIGH(&out[0xd0], 5, 13);
 	STORE_HIGH(&out[0xe0], 6, 14);
 	STORE_HIGH(&out[0xf0], 7, 15);
+}
+
+/* Transposes an 8x16 block of 8 bit values: 16 values are read from each of the 8 input pointers, and the 16
+   output rows of 8 values are written consecutively to `out`. */
+static inline void transpose_8x16(const signed char* const* data, signed char* out) {
+	int8x16x2_t t_s8;
+	int16x8x2_t t_s16;
+	int32x4x2_t t_s32;
+	int8x16_t r0 = vld1q_s8((const int8_t*)data[0]), r1 = vld1q_s8((const int8_t*)data[1]);
+	int8x16_t r2 = vld1q_s8((const int8_t*)data[2]), r3 = vld1q_s8((const int8_t*)data[3]);
+	int8x16_t r4 = vld1q_s8((const int8_t*)data[4]), r5 = vld1q_s8((const int8_t*)data[5]);
+	int8x16_t r6 = vld1q_s8((const int8_t*)data[6]), r7 = vld1q_s8((const int8_t*)data[7]);
+
+	UNPACK128_LO_HI_EPI8(0, 1)
+	UNPACK128_LO_HI_EPI8(2, 3)
+	UNPACK128_LO_HI_EPI8(4, 5)
+	UNPACK128_LO_HI_EPI8(6, 7)
+
+	UNPACK128_LO_HI_EPI16(0, 2)
+	UNPACK128_LO_HI_EPI16(4, 6)
+	UNPACK128_LO_HI_EPI16(1, 3)
+	UNPACK128_LO_HI_EPI16(5, 7)
+
+	UNPACK128_LO_HI_EPI32(0, 4)
+	UNPACK128_LO_HI_EPI32(2, 6)
+	UNPACK128_LO_HI_EPI32(1, 5)
+	UNPACK128_LO_HI_EPI32(3, 7)
+
+	// Register k now contains row k in its low half and row k + 8 in its high half.
+	STORE_LOW(&out[0x00], 0, 1);
+	STORE_LOW(&out[0x10], 2, 3);
+	STORE_LOW(&out[0x20], 4, 5);
+	STORE_LOW(&out[0x30], 6, 7);
+	STORE_HIGH(&out[0x40], 0, 1);
+	STORE_HIGH(&out[0x50], 2, 3);
+	STORE_HIGH(&out[0x60], 4, 5);
+	STORE_HIGH(&out[0x70], 6, 7);
 }
 
 #endif
@@ -316,6 +388,76 @@ static inline void transpose_offset(const int16_t** data, size_t n, ptrdiff_t of
 #endif
 
 #ifdef __AVX2__
+
+#define UNPACK256_LO_HI_EPI8(a, b) t = r##a; r##a = _mm256_unpacklo_epi8(t, r##b); r##b = _mm256_unpackhi_epi8(t, r##b);
+#define LOAD2(i) _mm256_inserti128_si256(_mm256_castsi128_si256(_mm_loadu_si128((const __m128i*)data[i])), _mm_loadu_si128((const __m128i*)(data[i] + offset)), 1)
+
+/* Transposes two 16x16 blocks of 8 bit values at once: the first one is read from the 16 input pointers,
+   the second one from the same pointers advanced by `offset`. Row k of the output (32 bytes, `out` has to be
+   32 byte aligned) contains row k of the first transposed block followed by row k of the second one. */
+static inline void transpose_pair(const signed char* const* data, ptrdiff_t offset, signed char* out) {
+	__m256i t;
+	__m256i r0 = LOAD2(0), r1 = LOAD2(1), r2 = LOAD2(2), r3 = LOAD2(3);
+	__m256i r4 = LOAD2(4), r5 = LOAD2(5), r6 = LOAD2(6), r7 = LOAD2(7);
+	__m256i r8 = LOAD2(8), r9 = LOAD2(9), r10 = LOAD2(10), r11 = LOAD2(11);
+	__m256i r12 = LOAD2(12), r13 = LOAD2(13), r14 = LOAD2(14), r15 = LOAD2(15);
+
+	UNPACK256_LO_HI_EPI8(0, 1)
+	UNPACK256_LO_HI_EPI8(2, 3)
+	UNPACK256_LO_HI_EPI8(4, 5)
+	UNPACK256_LO_HI_EPI8(6, 7)
+	UNPACK256_LO_HI_EPI8(8, 9)
+	UNPACK256_LO_HI_EPI8(10, 11)
+	UNPACK256_LO_HI_EPI8(12, 13)
+	UNPACK256_LO_HI_EPI8(14, 15)
+
+	UNPACK256_LO_HI_EPI16(0, 2)
+	UNPACK256_LO_HI_EPI16(4, 6)
+	UNPACK256_LO_HI_EPI16(8, 10)
+	UNPACK256_LO_HI_EPI16(12, 14)
+	UNPACK256_LO_HI_EPI16(1, 3)
+	UNPACK256_LO_HI_EPI16(5, 7)
+	UNPACK256_LO_HI_EPI16(9, 11)
+	UNPACK256_LO_HI_EPI16(13, 15)
+
+	UNPACK256_LO_HI_EPI32(0, 4)
+	UNPACK256_LO_HI_EPI32(8, 12)
+	UNPACK256_LO_HI_EPI32(2, 6)
+	UNPACK256_LO_HI_EPI32(10, 14)
+	UNPACK256_LO_HI_EPI32(1, 5)
+	UNPACK256_LO_HI_EPI32(9, 13)
+	UNPACK256_LO_HI_EPI32(3, 7)
+	UNPACK256_LO_HI_EPI32(11, 15)
+
+	UNPACK256_LO_HI_EPI64(0, 8)
+	UNPACK256_LO_HI_EPI64(4, 12)
+	UNPACK256_LO_HI_EPI64(2, 10)
+	UNPACK256_LO_HI_EPI64(6, 14)
+	UNPACK256_LO_HI_EPI64(1, 9)
+	UNPACK256_LO_HI_EPI64(5, 13)
+	UNPACK256_LO_HI_EPI64(3, 11)
+	UNPACK256_LO_HI_EPI64(7, 15)
+
+	__m256i* ptr = (__m256i*)out;
+	_mm256_store_si256(ptr++, r0);
+	_mm256_store_si256(ptr++, r8);
+	_mm256_store_si256(ptr++, r4);
+	_mm256_store_si256(ptr++, r12);
+	_mm256_store_si256(ptr++, r2);
+	_mm256_store_si256(ptr++, r10);
+	_mm256_store_si256(ptr++, r6);
+	_mm256_store_si256(ptr++, r14);
+	_mm256_store_si256(ptr++, r1);
+	_mm256_store_si256(ptr++, r9);
+	_mm256_store_si256(ptr++, r5);
+	_mm256_store_si256(ptr++, r13);
+	_mm256_store_si256(ptr++, r3);
+	_mm256_store_si256(ptr++, r11);
+	_mm256_store_si256(ptr++, r7);
+	_mm256_store_si256(ptr, r15);
+}
+
+#undef LOAD2
 
 static inline void transpose_offset(const int16_t** data, size_t n, ptrdiff_t offset, int16_t* out, __m256i) {
 	__m256i r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, t;

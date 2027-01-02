@@ -26,11 +26,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 namespace DISPATCH_ARCH {
 
-#if defined(__AVX2__) && ARCH_AVX2_KERNELS
-// Anti-diagonal kernel for wide bands (--antidiag-swipe). Returns true if all targets were processed, with the
-// results stored in out. Returns false if the targets should be computed by the standard kernel instead, in which
-// case out is left empty and the target range has been sorted.
-bool banded_3frame_antidiag_swipe(const TranslatedSequence& query,
+#if defined(__SSE2__) | defined(__ARM_NEON)
+// Distributes the targets over the anti-diagonal and the standard kernel. Returns true if all targets were
+// processed, with the results stored in out. Returns false if all targets should be computed by the standard kernel
+// instead, in which case out is left empty and the target range has been sorted.
+bool banded_3frame_antidiag_sw(const TranslatedSequence& query,
 	Strand strand,
 	std::vector<DpTarget>::iterator target_begin,
 	std::vector<DpTarget>::iterator target_end,

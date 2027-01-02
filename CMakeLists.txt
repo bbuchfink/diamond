@@ -398,6 +398,7 @@ set(OBJECTS
         src/util/memory/mem_profile.cpp
         src/util/sequence/sequence.cpp
         src/tools/tools.cpp
+        src/tools/benchmark_io.cpp
         src/tools/count_distinct.cpp
         src/tools/composition_matrix.cpp
         src/util/system/getRSS.cpp
@@ -620,6 +621,7 @@ add_test(NAME galaxy_9 COMMAND ${CMAKE_COMMAND} -DNAME=galaxy_9 "-DARGS=blastx -
 add_test(NAME blastx-nanopore COMMAND ${CMAKE_COMMAND} -DNAME=blastx-nanopore "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0" ${SP})
 add_test(NAME blastx-nanopore-fna COMMAND ${CMAKE_COMMAND} -DNAME=blastx-nanopore-fna "-DARGS=blastx -q ${TD}/SRR14011045_1.fna.gz -d ${TD}/nr_10k.faa -p4 -c1 -k0" ${SP})
 add_test(NAME blastx-frameshift COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 -f 0 --swipe-xdrop 0" ${SP})
+add_diamond_test(blastx-frameshift-tabular "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15")
 add_test(NAME blastx-frameshift-range-culling COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift-range-culling "-DARGS=blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 --very-sensitive -F 15 --top 10 --range-culling" ${SP})
 add_test(NAME blastx-frameshift-ref COMMAND ${CMAKE_COMMAND} -DNAME=blastx-frameshift-ref "-DARGS=blastx -q ${TD}/SRR14011045.37207.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --ext ref" ${SP})
 add_diamond_test(blastx-frameshift-refv "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --ext refv -f 6 qseqid sseqid evalue bitscore score")
@@ -633,7 +635,6 @@ set_tests_properties(malformed-fastq PROPERTIES PASS_REGULAR_EXPRESSION "Malform
 # ctest reads the output through a pipe, which the DAA format cannot be written to.
 add_test(NAME daa-pipe COMMAND diamond blastp -q ${TD}/1.faa -d ${TD}/2.faa -p1 -f 100)
 set_tests_properties(daa-pipe PROPERTIES PASS_REGULAR_EXPRESSION "DAA format cannot be written to a pipe" TIMEOUT 60)
-add_diamond_test(blastx-antidiag-swipe "blastx -q ${TD}/SRR14011045_1.fastq -d ${TD}/nr_10k.faa -p4 -c1 -k0 -F 15 --antidiag-swipe")
 add_test(NAME blastp-global-ranking COMMAND ${CMAKE_COMMAND} -DNAME=blastp-global-ranking "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -k0 --sensitive -s1 -g10 -b0.002" ${SP})
 add_test(NAME blastp-blocked COMMAND ${CMAKE_COMMAND} -DNAME=blastp-blocked "-DARGS=blastp -q ${TD}/nr_10k.faa -d ${TD}/nr_10k.faa -p4 -c1 -b0.002" ${SP})
 add_test(NAME linclust COMMAND ${CMAKE_COMMAND} -DNAME=linclust "-DARGS=linclust -d ${TD}/nr_10k.faa -p4 --approx-id 0" ${SP})
@@ -642,6 +643,7 @@ add_test(NAME deepclust-multiblock COMMAND ${CMAKE_COMMAND} -DNAME=deepclust-mul
 add_test(NAME realign COMMAND ${CMAKE_COMMAND} -DNAME=realign "-DARGS=realign -d ${TD}/nr_10k.faa -p1 --clusters ${TD}/linclust.out" ${SP})
 add_test(NAME blastp-daa COMMAND ${CMAKE_COMMAND} -DNAME=blastp-daa "-DARGS=blastp -q ${TD}/nr_300.faa -d nr_10k.dmnd -p1 -f 100 -c1 --no-auto-append --daa-build-version 179" ${SP})
 add_test(NAME view COMMAND ${CMAKE_COMMAND} -DNAME=view "-DARGS=view -a ${TD}/test.daa -p4 -k0" ${SP})
+add_diamond_test(getseq "getseq -d ${TD}/data.dmnd")
 #add_diamond_test(greedy_vertex_cover_numeric "greedy-vertex-cover --edges ${TD}/greedy_vertex_cover_numeric.tsv --edge-format triplet --symmetric --max-id 4 -p1")
 add_diamond_test(diamond-test-blastp-default "blastp -q ${TD}/data.faa -d ${TD}/data.faa -p1")
 add_diamond_test(diamond-test-blastp-multithreaded "blastp -q ${TD}/data.faa -d ${TD}/data.faa -p4")

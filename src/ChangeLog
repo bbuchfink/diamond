@@ -1,17 +1,21 @@
 [2.2.10]
+- Improved the performance and the alignment accuracy of the frameshift alignment mode (contributed by @jeremyratcliffgdm).
 - Fixed a bug that could cause wrong colors in console output (contributed by @kblin).
-- Improved the performance of extension in frameshift alignment mode in conjunction with `--range-culling`
-  (contributed by @jeremyratcliffgdm).
 - Fixed a bug that could cause unaligned queries not to be reported when using `--unal 1` (contributed by
   @prestonlimlianjie).
-- Added the option `--antidiag-swipe` to enable a new Smith Waterman kernel for frameshift alignment mode
-  (contributed by @jeremyratcliffgdm).
-- Added the option `--ext ref` for computing full matrix Smith Waterman extensions.
-- Added the option `--ext refv` for computing full matrix Smith Waterman extensions using a vectorized kernel (score only).
+- Added the option `--ext ref` and `--ext refv` for computing full matrix Smith Waterman extensions in frameshift
+  alignment mode.
 - Fixed a bug that could cause hanging instead of an error when loading sequence files.
 - Added support for the `--no-ranking` option in frameshift alignment mode.
+- Added a file system I/O benchmark to the `benchmark` workflow.
+- Fixed a bug that could cause too high memory use in certain cases.
+- Added the output format `-f pafr` for a revised PAF format with end coordinates and unaligned queries as
+  in the PAF specification (contributed by @Claniel).
+- Added an early error message when attempting to write a DAA file to a pipe (contributed by @jakewendt).
 - Restored the option `--hamming-dist-boundary-check` to clip the hamming distance filter against
   sequence boundaries.
+- Fixed a bug that caused the `getseq` workflow to append an extra residue to every sequence of a `.dmnd`
+  database, and the database size to be overestimated when using taxon filtering (contributed by @alpapan).
 
 [2.2.9]
 - Added the `recover` workflow to restore and continue interrupted or failed clustering workflows using
